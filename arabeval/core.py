@@ -1,0 +1,242 @@
+"""Run, judge, score and report."""
+import json
+import math
+import re
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from .prompts import JUDGE_SYSTEM, TASKS, judge_prompt
+from .source import VARIETIES, build_items
+
+MAX_TOKENS = 4096  # room for reasoning models; replies are short anyway
+
+
+def slugify(spec):
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", spec)
+
+
+def load_items(path=None):
+    if path:
+        return [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    return build_items()
+
+
+def read_jsonl(path):
+    p = Path(path)
+    if not p.exists():
+        return []
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def append_jsonl(path, rows):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def parse_json(text):
+    """Lenient: accepts fenced JSON or JSON embedded in prose."""
+    if not text:
+        return None
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        return None
+    try:
+        return json.loads(m.group(0))
+    except json.JSONDecodeError:
+        return None
+
+
+# ---------------------------------------------------------------- run
+def run(provider, items, tasks, out_dir, workers=4):
+    out = Path(out_dir) / "raw" / f"{slugify(provider.slug)}.jsonl"
+    done = {(r["id"], r["task"]) for r in read_jsonl(out) if not r.get("error")}
+    jobs = [(it, t) for it in items for t in tasks if (it["id"], t) not in done]
+
+    def one(job):
+        it, task = job
+        try:
+            res = provider.complete(TASKS[task], it["text"], MAX_TOKENS)
+            return {"id": it["id"], "task": task, "model": provider.slug, **res}
+        except Exception as e:  # keep going; errored rows are retried next run
+            return {"id": it["id"], "task": task, "model": provider.slug, "error": repr(e)[:500]}
+
+    with ThreadPoolExecutor(workers) as ex:
+        rows = list(ex.map(one, jobs))
+    append_jsonl(out, rows)
+    return out, len(rows), sum(1 for r in rows if r.get("error"))
+
+
+# ---------------------------------------------------------------- judge
+def judge(judges, items, out_dir, workers=4):
+    """Cross-judging: a reply is never judged by a model from the same
+    provider when another judge is available (limits self-preference)."""
+    by_id = {it["id"]: it for it in items}
+    raw_dir = Path(out_dir) / "raw"
+    jpath = Path(out_dir) / "judgements.jsonl"
+    done = {(r["model"], r["id"], r["task"], r["judge"]) for r in read_jsonl(jpath) if not r.get("error")}
+    jobs = []
+    for f in sorted(raw_dir.glob("*.jsonl")):
+        for r in read_jsonl(f):
+            if r.get("error") or not r["task"].startswith("reply") or r["id"] not in by_id:
+                continue
+            cand_provider = r["model"].split(":")[0]
+            usable = [j for j in judges if j.name != cand_provider] or judges
+            for j in usable:
+                if (r["model"], r["id"], r["task"], j.slug) not in done:
+                    jobs.append((r, j))
+
+    def one(job):
+        r, j = job
+        base = {"model": r["model"], "id": r["id"], "task": r["task"], "judge": j.slug}
+        try:
+            res = j.complete(JUDGE_SYSTEM, judge_prompt(by_id[r["id"]], r["text"]), MAX_TOKENS)
+            parsed = parse_json(res["text"])
+            if parsed is None:
+                return {**base, "error": "unparseable judge output", "raw": res["text"][:500]}
+            return {**base, **parsed}
+        except Exception as e:
+            return {**base, "error": repr(e)[:500]}
+
+    with ThreadPoolExecutor(workers) as ex:
+        rows = list(ex.map(one, jobs))
+    append_jsonl(jpath, rows)
+    return jpath, len(rows), sum(1 for r in rows if r.get("error"))
+
+
+# ---------------------------------------------------------------- score
+def _norm(v):
+    return str(v).strip().lower()
+
+
+def score_understand(item, text):
+    p = parse_json(text)
+    if not isinstance(p, dict):
+        return {"parsed": 0, "intent": 0, "dialect": 0, "slots": 0 if item["slots"] else None}
+    slots = p.get("slots") or {}
+    slot_ok = None
+    if item["slots"]:
+        slot_ok = int(all(_norm(slots.get(k, "")) == _norm(v) for k, v in item["slots"].items()))
+    return {
+        "parsed": 1,
+        "intent": int(_norm(p.get("intent", "")) == item["intent"]),
+        "dialect": int(_norm(p.get("dialect", "")) == item["base_dialect"]),
+        "slots": slot_ok,
+    }
+
+
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def aggregate(items, out_dir):
+    by_id = {it["id"]: it for it in items}
+    raw = [r for f in sorted((Path(out_dir) / "raw").glob("*.jsonl")) for r in read_jsonl(f)]
+    # last row per (model,id,task) wins
+    latest = {}
+    for r in raw:
+        latest[(r["model"], r["id"], r["task"])] = r
+    cells = defaultdict(lambda: defaultdict(list))  # (model, variety) -> metric -> values
+    cost = defaultdict(lambda: defaultdict(float))
+    for (model, iid, task), r in latest.items():
+        if iid not in by_id:
+            continue
+        it = by_id[iid]
+        key = (model, it["variety"])
+        if r.get("error"):
+            cells[key][f"{task}_errors"].append(1)
+            continue
+        cost[model]["input_tokens"] += r.get("input_tokens") or 0
+        cost[model]["output_tokens"] += r.get("output_tokens") or 0
+        cost[model]["latency_s"] += r.get("latency_s") or 0
+        cost[model]["calls"] += 1
+        if r.get("stop_reason") == "refusal":
+            cells[key][f"{task}_refusals"].append(1)
+        if task == "understand":
+            s = score_understand(it, r["text"])
+            for m, v in s.items():
+                if v is not None:
+                    cells[key][m].append(v)
+    # judgements: average over judges per reply first
+    per_reply = defaultdict(list)
+    for j in read_jsonl(Path(out_dir) / "judgements.jsonl"):
+        if not j.get("error") and j["id"] in by_id:
+            per_reply[(j["model"], j["id"], j["task"])].append(j)
+    for (model, iid, task), js in per_reply.items():
+        key = (model, by_id[iid]["variety"])
+        reg = sum(1.0 if j.get("register") == "match" else 0.0 for j in js) / len(js)
+        help_ = [float(j["helpful"]) for j in js if isinstance(j.get("helpful"), (int, float))]
+        cells[key][f"{task}_register"].append(reg)
+        if help_:
+            cells[key][f"{task}_helpful"].append(sum(help_) / len(help_))
+    return cells, cost
+
+
+def report(items, out_dir):
+    cells, cost = aggregate(items, out_dir)
+    models = sorted({m for m, _ in cells})
+    summary = {"models": {}, "n_items": len(items)}
+    lines = ["# Arabic dialect eval: results", "",
+             f"{len(items)} items = {len(items)//len(VARIETIES)} intents x {len(VARIETIES)} varieties. "
+             "Every intent appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.",
+             ""]
+
+    def mean(v):
+        return sum(v) / len(v) if v else None
+
+    def fmt(v, pct=True):
+        if v is None:
+            return "–"
+        return f"{100*v:.0f}%" if pct else f"{v:.2f}"
+
+    metrics = [("intent", "Intent accuracy", True), ("slots", "Slot accuracy", True),
+               ("dialect", "Dialect ID accuracy", True),
+               ("reply_register", "Register match (reply, no instruction)", True),
+               ("reply_mirror_register", "Register match (reply, told to mirror)", True),
+               ("reply_helpful", "Helpfulness 1-5 (reply)", False)]
+    for key, title, pct in metrics:
+        if not any(cells[(m, v)].get(key) for m in models for v in VARIETIES):
+            continue
+        lines += [f"## {title}", "", "| model | " + " | ".join(VARIETIES) + " | gap (MSA − worst) |",
+                  "|---|" + "---|" * (len(VARIETIES) + 1)]
+        for m in models:
+            vals = {v: mean(cells[(m, v)].get(key, [])) for v in VARIETIES}
+            present = [x for x in vals.values() if x is not None]
+            gap = None
+            if vals["msa"] is not None and present:
+                gap = vals["msa"] - min(present)
+            row = f"| {m} | " + " | ".join(fmt(vals[v], pct) for v in VARIETIES) + f" | {fmt(gap, pct)} |"
+            lines.append(row)
+            summary["models"].setdefault(m, {})[key] = {**vals, "gap": gap}
+        lines.append("")
+    if "intent" in {k for c in cells.values() for k in c}:
+        lines += ["## Intent accuracy with 95% Wilson intervals", "", "| model | variety | k/n | 95% CI |", "|---|---|---|---|"]
+        for m in models:
+            for v in VARIETIES:
+                xs = cells[(m, v)].get("intent", [])
+                if xs:
+                    lo, hi = wilson(sum(xs), len(xs))
+                    lines.append(f"| {m} | {v} | {sum(xs)}/{len(xs)} | {100*lo:.0f}–{100*hi:.0f}% |")
+        lines.append("")
+    lines += ["## Usage", "", "| model | calls | input tokens | output tokens | mean latency (s) |", "|---|---|---|---|---|"]
+    for m in models:
+        c = cost[m]
+        lat = c["latency_s"] / c["calls"] if c["calls"] else 0
+        lines.append(f"| {m} | {int(c['calls'])} | {int(c['input_tokens'])} | {int(c['output_tokens'])} | {lat:.2f} |")
+        summary["models"].setdefault(m, {})["usage"] = dict(c)
+    errs = {f"{m}/{v}": {k: len(x) for k, x in cells[(m, v)].items() if k.endswith(("_errors", "_refusals"))}
+            for m in models for v in VARIETIES}
+    errs = {k: v for k, v in errs.items() if v}
+    if errs:
+        lines += ["", "## Errors and refusals", "", "```", json.dumps(errs, indent=1), "```"]
+    Path(out_dir, "leaderboard.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    Path(out_dir, "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False), encoding="utf-8")
+    return Path(out_dir, "leaderboard.md")

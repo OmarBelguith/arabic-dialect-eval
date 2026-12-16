@@ -1,0 +1,64 @@
+# arabeval: does your LLM still understand Arabic when customers stop writing MSA?
+
+A small, paired eval for Arabic customer-support assistants. The same 20 requests are written in 7 varieties:
+
+`msa` · `tunisian` · `egyptian` · `levantine` · `gulf` · `arabizi` (Latin script + digits) · `codeswitch` (Arabic mixed with French or English)
+
+Because only the variety changes, **MSA score minus dialect score = the dialect gap** for that model.
+
+## What it measures
+
+| task | metric | how |
+|---|---|---|
+| `understand` | intent accuracy, slot accuracy, dialect ID | model returns JSON, scored exactly |
+| `reply` | register match, helpfulness | free reply, graded by judges from *other* providers |
+| `reply_mirror` | register match when told to mirror the customer | same, with one extra instruction |
+
+The interesting number is often not "did it understand" but "did it answer a Tunisian customer in Tunisian, or switch to MSA or French".
+
+## Quick start
+
+```bash
+pip install -e ".[all,dev]"
+pytest                                   # offline, uses a mock provider
+export OPENAI_API_KEY=... ANTHROPIC_API_KEY=... MISTRAL_API_KEY=...   # or `ant auth login` for Anthropic
+
+# smoke test on 7 items first
+python -m arabeval run --limit 7 --model anthropic:claude-opus-5-5
+
+# full run (140 items x 3 tasks per model)
+python -m arabeval run \
+  --model openai:<current flagship id> \
+  --model anthropic:claude-opus-5-5 \
+  --model mistral:mistral-large-latest
+python -m arabeval judge --judge anthropic:claude-opus-5-5 --judge openai:<id> --judge mistral:mistral-large-latest
+python -m arabeval report                # -> results/leaderboard.md, results/summary.json
+```
+
+Check each provider's current model ids before a run (they change often). Runs resume: rerunning only retries missing or failed calls.
+Cost: 420 short calls per model plus up to 560 judge calls; a few dollars per frontier model.
+
+## Design choices
+
+- **Paired items**, identical slot values across varieties.
+- **English system prompt**, as most production assistants use.
+- **Cross-judging**: a reply is never graded by the same provider's model when another judge is available; scores are averaged across judges.
+- **No refusal fallback**: a fallback would answer with a different model; refusals are counted instead.
+- **No real user data.** Every item was written for this kit.
+
+## Status
+
+v0.1, **draft data**. Items need native-speaker review per variety before a public release (see `docs/REVIEW.md`). Why this set exists and how it differs from AraDiCE, DialectalArabicMMLU, TounsiBench and recent Arabizi work: `docs/gap-analysis.md`.
+
+## Layout
+
+```
+arabeval/source.py     dataset source of truth (20 intents x 7 varieties)
+arabeval/prompts.py    task + judge prompts
+arabeval/providers.py  OpenAI (Responses API), Anthropic (Messages API), Mistral, mock
+arabeval/core.py       run / judge / score / report
+data/items.jsonl       exported dataset (python -m arabeval export)
+docs/                  gap analysis, review guide, dataset card, write-up draft
+```
+
+License: code MIT, data CC BY 4.0 (proposed).

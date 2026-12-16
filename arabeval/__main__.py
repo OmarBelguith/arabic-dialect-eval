@@ -1,0 +1,60 @@
+"""CLI.
+
+  python -m arabeval export                      # write data/items.jsonl
+  python -m arabeval run   --model anthropic:claude-opus-5-5 --model mistral:mistral-large-latest ...
+  python -m arabeval judge --judge anthropic:claude-opus-5-5 --judge openai:<id>
+  python -m arabeval report
+"""
+import argparse
+import json
+from pathlib import Path
+
+from . import core
+from .providers import make
+from .source import build_items
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="arabeval")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("export")
+    r = sub.add_parser("run")
+    r.add_argument("--model", action="append", required=True, help="provider:model, repeatable")
+    r.add_argument("--tasks", default="understand,reply,reply_mirror")
+    r.add_argument("--effort", default=None, help="reasoning effort passed to providers that support it")
+    r.add_argument("--limit", type=int, default=None, help="only the first N items (smoke test)")
+    j = sub.add_parser("judge")
+    j.add_argument("--judge", action="append", required=True)
+    sub.add_parser("report")
+    for p in (r, j):
+        p.add_argument("--workers", type=int, default=4)
+    for p in sub.choices.values():
+        p.add_argument("--data", default=None, help="items.jsonl (default: built-in source)")
+        p.add_argument("--out", default=str(ROOT / "results"))
+    a = ap.parse_args(argv)
+
+    if a.cmd == "export":
+        rows = build_items()
+        path = ROOT / "data" / "items.jsonl"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
+        print(f"wrote {len(rows)} items to {path}")
+        return
+    items = core.load_items(a.data)
+    if a.cmd == "run":
+        items = items[: a.limit] if a.limit else items
+        tasks = a.tasks.split(",")
+        for spec in a.model:
+            path, n, errs = core.run(make(spec, a.effort), items, tasks, a.out, a.workers)
+            print(f"{spec}: {n} calls, {errs} errors -> {path}")
+    elif a.cmd == "judge":
+        path, n, errs = core.judge([make(s) for s in a.judge], items, a.out, a.workers)
+        print(f"{n} judgements, {errs} errors -> {path}")
+    elif a.cmd == "report":
+        print(f"wrote {core.report(items, a.out)}")
+
+
+if __name__ == "__main__":
+    main()

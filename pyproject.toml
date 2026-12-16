@@ -1,0 +1,16 @@
+[project]
+name = "arabeval"
+version = "0.1.0"
+description = "Paired Arabic dialect eval for customer-support LLM tasks (MSA, Tunisian, Egyptian, Levantine, Gulf, Arabizi, code-switching)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+openai = ["openai"]
+anthropic = ["anthropic"]
+mistral = ["mistralai"]
+all = ["openai", "anthropic", "mistralai"]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["arabeval"]

@@ -1,0 +1,67 @@
+import json
+
+from arabeval import core
+from arabeval.__main__ import main
+from arabeval.providers import make
+from arabeval.source import INTENTS, VARIETIES, build_items
+
+
+def test_dataset_is_paired_and_complete():
+    rows = build_items()
+    assert len(rows) == len(INTENTS) * len(VARIETIES)
+    assert len({r["id"] for r in rows}) == len(rows)
+    for intent in INTENTS:
+        vs = [r for r in rows if r["intent"] == intent]
+        assert sorted(r["variety"] for r in vs) == sorted(VARIETIES)
+        assert len({json.dumps(r["slots"], sort_keys=True) for r in vs}) == 1
+
+
+def test_slot_values_appear_in_text():
+    for r in build_items():
+        for k, v in r["slots"].items():
+            if k in ("order_id", "amount", "size"):
+                assert v in r["text"], r["id"]
+
+
+def test_arabizi_is_latin_and_dialects_are_arabic():
+    for r in build_items():
+        has_arabic = any("\u0600" <= ch <= "\u06ff" for ch in r["text"])
+        has_latin = any("a" <= ch.lower() <= "z" for ch in r["text"])
+        if r["variety"] == "arabizi":
+            assert not has_arabic and has_latin, r["id"]
+        elif r["variety"] == "codeswitch":
+            assert has_arabic and has_latin, r["id"]
+        else:
+            assert has_arabic and not has_latin, r["id"]
+        if r["variety"] in ("arabizi", "codeswitch"):
+            assert r["base_dialect"] in ("tunisian", "egyptian", "levantine", "gulf")
+
+
+def test_score_understand_lenient_parse():
+    it = {"intent": "bill_dispute", "base_dialect": "gulf", "slots": {"amount": "45"}}
+    s = core.score_understand(it, 'Sure:\n```json\n{"intent":"bill_dispute","dialect":"Gulf","slots":{"amount":45}}\n```')
+    assert s == {"parsed": 1, "intent": 1, "dialect": 1, "slots": 1}
+    assert core.score_understand(it, "no json")["parsed"] == 0
+
+
+def test_end_to_end_mock(tmp_path):
+    out = str(tmp_path)
+    main(["run", "--model", "mock:msa-only", "--out", out, "--workers", "2"])
+    main(["judge", "--judge", "mock:judge", "--out", out])
+    main(["report", "--out", out])
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    m = summary["models"]["mock:msa-only"]
+    assert m["intent"]["msa"] == 1.0
+    assert round(m["intent"]["gap"], 2) == 0.95  # mock guesses speak_to_human everywhere
+    assert m["reply_register"]["msa"] == 1.0
+    assert "Intent accuracy" in (tmp_path / "leaderboard.md").read_text()
+    # resume: a second run makes no new calls
+    p = tmp_path / "raw" / "mock_msa-only.jsonl"
+    before = len(p.read_text().splitlines())
+    main(["run", "--model", "mock:msa-only", "--out", out])
+    assert len(p.read_text().splitlines()) == before
+
+
+def test_cross_judging_skips_same_provider():
+    a, b = make("mock:a"), make("mock:b")
+    assert a.name == b.name  # same provider -> falls back to using both
