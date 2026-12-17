@@ -82,6 +82,10 @@ configs:
   data_files:
   - split: test
     path: data/items.jsonl
+- config_name: hard
+  data_files:
+  - split: test
+    path: data/items_hard.jsonl
 - config_name: human_judgements
   data_files:
   - split: test
@@ -114,7 +118,7 @@ Register match = the reply is in the customer's own variety (for Arabizi: also L
 
 {table("dialect")}
 
-Intent and slot accuracy were 100% in every variety for all three models, so understanding is saturated at this difficulty; v0.2 adds harder items.
+Intent and slot accuracy were 100% in every variety for all three models, so understanding is saturated at this difficulty. The `hard` config (v0.2 draft) adds harder items; see below.
 
 **Review status.** † = items not yet reviewed by a native speaker (preliminary). * = partly reviewed (the Tunisian-based Arabizi and code-switched items are reviewed). Tunisian items are native-reviewed; {n_rejected} items were rejected in review and are excluded from scoring. Egyptian, Levantine and Gulf reviewers are welcome: open a discussion.
 
@@ -137,7 +141,18 @@ Models were called through OpenRouter on 17 Dec 2026 with low reasoning effort: 
 | `script` | arabic, latin, mixed |
 | `text` | the customer message |
 | `slots` | gold values that must be extracted (order_id, amount, day, size) |
+| `split`, `traps` | hard config only: `hard`, and the list of traps the item tests |
 | `review_status` | `draft`, `reviewed:<reviewer>`, or `rejected:<reviewer>` (excluded from scoring) |
+
+## Hard split (`hard` config, v0.2 draft)
+
+70 more messages: 10 scenarios x the same 7 varieties, built so that keyword matching fails. Each row lists its `traps`:
+- **negation**: "I don't want a refund, I want it repaired"
+- **confusable intent**: the message names a neighbouring intent (refund, cancel, blocked card) that is not the request
+- **implicit**: the obvious keyword never appears ("I explained it three times to this machine")
+- **slot traps**: amounts in words or Arabic-Indic digits, a phone number next to the amount, a weekday in French
+
+Gold slots are normalised (Latin digits, English lowercase weekday). The 15 Tunisian-based hard items are native-reviewed; the rest are draft. No model results yet.
 
 `human_judgements` config: blind native labels (match / partial / mismatch) for model replies, used to validate the LLM judges.
 
@@ -173,6 +188,7 @@ if OUT.exists():
 (OUT / "results").mkdir()
 (OUT / "README.md").write_text(card, encoding="utf-8")
 shutil.copy(ROOT / "data/items.jsonl", OUT / "data/items.jsonl")
+shutil.copy(ROOT / "data/items_hard.jsonl", OUT / "data/items_hard.jsonl")
 shutil.copy(ROOT / "data/human_judgements.jsonl", OUT / "data/human_judgements.jsonl")
 for f in ["leaderboard.md", "summary.json"]:
     shutil.copy(ROOT / "results" / f, OUT / "results" / f)

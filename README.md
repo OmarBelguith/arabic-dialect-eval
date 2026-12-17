@@ -64,7 +64,7 @@ python -m arabeval run --tasks understand --data data/items_hard.jsonl --out res
 python -m arabeval report --data data/items_hard.jsonl --out results/hard
 ```
 
-Understand-only on the hard split is 70 calls per model, roughly $0.10 to $0.35 per model at v0.1 prices.
+`scripts/run_hard.sh` runs exactly this for the three v0.1 models with a $0.70 spend cap. Understand-only on the hard split is 70 calls per model, roughly $0.10 to $0.35 per model at v0.1 prices.
 
 ## Design choices
 

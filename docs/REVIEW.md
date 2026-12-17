@@ -10,3 +10,7 @@ All 140 items were drafted for this kit and are `review_status: draft`. Before p
 ## Hard split (arabeval/source_hard.py)
 
 70 draft items. Besides the checks above, confirm that each message still reads naturally with its trap (negation, number in words, French weekday) and that the gold intent is the only sensible reading. Mark reviewed rows the same way.
+
+## Review sheets
+
+`python scripts/review_sheet.py <dialect> review/<dialect>-review.xlsx` builds a spreadsheet for one reviewer with every unreviewed item of that dialect (v0.1 and hard split), the MSA version for reference, the gold answer, and an OK / FIX / REJECT column. Needs `pip install openpyxl`.
