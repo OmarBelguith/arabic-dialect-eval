@@ -6,6 +6,8 @@ A small, paired eval for Arabic customer-support assistants. The same 20 request
 
 Because only the variety changes, **MSA score minus dialect score = the dialect gap** for that model.
 
+The items, human judgements and leaderboard are also on Hugging Face: [omarbelghith/arabic-dialect-eval](https://huggingface.co/datasets/omarbelghith/arabic-dialect-eval).
+
 ## What it measures
 
 | task | metric | how |
