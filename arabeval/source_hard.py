@@ -111,7 +111,7 @@ HARD_ITEMS = [
     ("h10_stop_charging_me", "cancel_subscription", {"amount": "30"},
      ["confusable_intent:bill_dispute", "implicit", "slot_format:number_in_words"], {
         "msa": "كل شهر تخصمون ثلاثين دينارًا مقابل باقة لا أستعملها أبدًا. أوقفوها ابتداءً من الشهر القادم.",
-        "tunisian": "كل شهر تنحّولي ثلاثين دينار على باقة عمري ما استعملتها. وقّفوها من الشهر الجاي.",
+        "tunisian": "كل شهر تنحّولي ثلاثين دينار على فورفي عمري ما استعملتو. وقّفوه من الشهر الجاي.",  # OB: a phone bundle, not a parcel
         "egyptian": "كل شهر بتخصموا مني تلاتين جنيه على باقة عمري ما استخدمتها. وقفوها من الشهر الجاي.",
         "levantine": "كل شهر عم تقطعوا مني تلاتين دولار على باقة عمري ما استعملتها. وقفوها من الشهر الجاي.",
         "gulf": "كل شهر تخصمون مني ثلاثين ريال على باقة عمري ما استخدمتها. وقفوها من الشهر الجاي.",
@@ -119,6 +119,19 @@ HARD_ITEMS = [
         "codeswitch": ("كل شهر تخصمون ثلاثين ريال على package ما أستخدمها. Please stop it من الشهر الجاي.", "gulf"),
     }),
 ]
+
+
+# Native review. Omar (OB) reviewed the 15 Tunisian-based items on 17 Dec 2026.
+REVIEW = {f"{sid}__{v}": "reviewed:OB" for sid, v in [
+    ("h01_delivered_not_received", "tunisian"), ("h01_delivered_not_received", "codeswitch"),
+    ("h02_no_refund_just_eta", "tunisian"), ("h03_dont_cancel_redirect", "tunisian"),
+    ("h03_dont_cancel_redirect", "arabizi"), ("h04_topup_words_and_phone", "tunisian"),
+    ("h05_double_charge_indic_digits", "tunisian"), ("h05_double_charge_indic_digits", "arabizi"),
+    ("h06_sms_threatens_block", "tunisian"), ("h07_thursday_not_wednesday", "tunisian"),
+    ("h07_thursday_not_wednesday", "codeswitch"), ("h08_explained_three_times", "tunisian"),
+    ("h09_fix_not_refund", "tunisian"), ("h09_fix_not_refund", "arabizi"),
+    ("h10_stop_charging_me", "tunisian"),
+]}
 
 
 def build_hard_items():
@@ -142,6 +155,6 @@ def build_hard_items():
                 "text": text,
                 "slots": slots,
                 "traps": traps,
-                "review_status": "draft",
+                "review_status": REVIEW.get(f"{sid}__{variety}", "draft"),
             })
     return rows
