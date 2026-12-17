@@ -17,7 +17,10 @@ Models: GPT-6.3 Astra, Claude Sonnet 5.5, Mistral Large 4, all via OpenRouter at
 - Helpfulness (1 to 5) barely moves with dialect: Claude Sonnet 5.5 about 4.4, GPT-6.3 Astra about 4.0, Mistral Large 4 about 3.8.
 - Cost per 1k requests at OpenRouter prices: Claude Sonnet 5.5 $2.29, Mistral Large 4 $2.40 (heavy reasoning output, 12 s mean latency), GPT-6.3 Astra $3.40 (2.6 s). The whole run, judging included, cost under $4.
 
-## What this means if you deploy an assistant in the region
+### Harder items (v0.2 draft, 70 items)
+I then wrote items meant to break keyword matching: "I don't want a refund, I want it repaired", amounts in words or Arabic-Indic digits, a phone number next to the amount, "jeudi, pas mercredi". GPT-6.3 Astra and Claude Sonnet 5.5 still scored 100% intent and slot accuracy. Mistral Large 4 missed one Tunisian Arabizi message by reasoning until it hit the token limit. Understanding is not where these models fail; answering in the customer's own register is.
+
+ if you deploy an assistant in the region
 1. Test on the dialects of your actual customers, not MSA.
 2. Measure register, not just correctness. A correct MSA answer to a Tunisian customer still feels like a form letter.
 3. One line in the system prompt ("answer in the customer's dialect and script") cut the worst-case register gap from 50 to 92 points down to 25 to 35.

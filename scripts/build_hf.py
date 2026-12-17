@@ -152,7 +152,9 @@ Models were called through OpenRouter on 17 Dec 2026 with low reasoning effort: 
 - **implicit**: the obvious keyword never appears ("I explained it three times to this machine")
 - **slot traps**: amounts in words or Arabic-Indic digits, a phone number next to the amount, a weekday in French
 
-Gold slots are normalised (Latin digits, English lowercase weekday). The 15 Tunisian-based hard items are native-reviewed; the rest are draft. No model results yet.
+Gold slots are normalised (Latin digits, English lowercase weekday). The 15 Tunisian-based hard items are native-reviewed; the rest are draft.
+
+First run (17 Dec 2026, understand task only): GPT-6.3 Astra and Claude Sonnet 5.5 scored 100% intent and slot accuracy on every variety, so negation, confusable intents and slot traps did not trip frontier models either. Mistral Large 4 missed one Tunisian Arabizi item: it reasoned until the 4,096-token limit and returned no answer. Dialect ID was the hardest part: Claude Sonnet 5.5 got Gulf right 70% of the time, Mistral Large 4 got Levantine 70%. Full table: `results/hard/leaderboard.md` on GitHub.
 
 `human_judgements` config: blind native labels (match / partial / mismatch) for model replies, used to validate the LLM judges.
 
