@@ -21,7 +21,8 @@ The interesting number is often not "did it understand" but "did it answer a Tun
 ```bash
 pip install -e ".[all,dev]"
 pytest                                   # offline, uses a mock provider
-export OPENAI_API_KEY=... ANTHROPIC_API_KEY=... MISTRAL_API_KEY=...   # or `ant auth login` for Anthropic
+# put OPENAI_API_KEY=..., ANTHROPIC_API_KEY=..., MISTRAL_API_KEY=... in .env (git-ignored)
+# or `ant auth login` for Anthropic
 
 # smoke test on 7 items first
 python -m arabeval run --limit 7 --model anthropic:claude-opus-5-5

@@ -16,7 +16,18 @@ from .source import build_items
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def load_dotenv(path=ROOT / ".env"):
+    """Minimal .env loader (KEY=value lines); real env vars win."""
+    import os
+    if path.exists():
+        for line in path.read_text().splitlines():
+            k, sep, v = line.strip().partition("=")
+            if sep and not k.startswith("#"):
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
 def main(argv=None):
+    load_dotenv()
     ap = argparse.ArgumentParser(prog="arabeval")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("export")
