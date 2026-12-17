@@ -1,6 +1,6 @@
 """CLI.
 
-  python -m arabeval export                      # write data/items.jsonl
+  python -m arabeval export                      # write data/items.jsonl and data/items_hard.jsonl
   python -m arabeval run   --model anthropic:claude-opus-5-5 --model mistral:mistral-large-latest ...
   python -m arabeval judge --judge anthropic:claude-opus-5-5 --judge openai:<id>
   python -m arabeval report
@@ -51,11 +51,12 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.cmd == "export":
-        rows = build_items()
-        path = ROOT / "data" / "items.jsonl"
-        path.parent.mkdir(exist_ok=True)
-        path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
-        print(f"wrote {len(rows)} items to {path}")
+        from .source_hard import build_hard_items
+        for rows, name in ((build_items(), "items.jsonl"), (build_hard_items(), "items_hard.jsonl")):
+            path = ROOT / "data" / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in rows), encoding="utf-8")
+            print(f"wrote {len(rows)} items to {path}")
         return
     items = core.load_items(a.data)
     if a.cmd == "run":
