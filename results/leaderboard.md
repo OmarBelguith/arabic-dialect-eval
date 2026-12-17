@@ -1,6 +1,6 @@
 # Arabic dialect eval: results
 
-135 scored items (20 intents x 7 varieties, minus items rejected in native review). Every intent appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.
+135 scored items (20 requests x 7 varieties, minus items rejected in native review). Every request appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.
 
 Review status of scored items: draft 107, reviewed 28
 

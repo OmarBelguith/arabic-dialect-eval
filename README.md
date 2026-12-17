@@ -55,6 +55,17 @@ python -m arabeval report
 
 Cross-judging uses the vendor in the id, so `openrouter:anthropic/...` never judges an Anthropic reply.
 
+## Hard split (v0.2 draft)
+
+Every model scored 100% on `understand` in v0.1, so `data/items_hard.jsonl` adds 10 scenarios x 7 varieties = 70 paired items built to break keyword matching: negation ("I don't want a refund, I want it fixed"), a neighbouring intent named in the message, requests that never use the obvious keyword, and slot traps (numbers in words, Arabic-Indic digits, a phone number next to the amount, a weekday in French). Each row lists its `traps`. All items are draft until native review.
+
+```bash
+python -m arabeval run --tasks understand --data data/items_hard.jsonl --out results/hard --model openrouter:<id>
+python -m arabeval report --data data/items_hard.jsonl --out results/hard
+```
+
+`scripts/run_hard.sh` runs exactly this for the three v0.1 models with a $0.70 spend cap. Understand-only on the hard split is 70 calls per model, roughly $0.10 to $0.35 per model at v0.1 prices.
+
 ## Design choices
 
 - **Paired items**, identical slot values across varieties.

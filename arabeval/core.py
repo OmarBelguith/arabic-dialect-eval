@@ -267,9 +267,10 @@ def report(items, out_dir):
     summary = {"models": {}, "n_items": len(items)}
     from collections import Counter
     status = Counter(i.get("review_status", "draft").split(":")[0] for i in items)
+    n_groups = len({i["id"].rsplit("__", 1)[0] for i in items})
     lines = ["# Arabic dialect eval: results", "",
-             f"{len(items)} scored items (20 intents x 7 varieties, minus items rejected in native review). "
-             "Every intent appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.",
+             f"{len(items)} scored items ({n_groups} requests x {len(VARIETIES)} varieties, minus items rejected in native review). "
+             "Every request appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.",
              "", "Review status of scored items: " + ", ".join(f"{k} {v}" for k, v in sorted(status.items())), ""]
 
     def mean(v):
