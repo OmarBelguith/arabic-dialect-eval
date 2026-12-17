@@ -66,4 +66,6 @@ def test_vendor_family_for_cross_judging(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "x")
     assert core.family_of("openrouter:anthropic/claude-x") == "anthropic"
     assert core.family_of("anthropic:claude-x") == "anthropic"
+    import pytest
+    pytest.importorskip("openai")
     assert make("openrouter:mistralai/mistral-large").family == "mistralai"
