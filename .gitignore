@@ -1,6 +1,6 @@
 __pycache__/
 .pytest_cache/
 .env
-results/.run.lock
+.run.lock
 dist/
 *.egg-info/
