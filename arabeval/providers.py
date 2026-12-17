@@ -121,7 +121,8 @@ class OpenRouterProvider(Provider):
         super().__init__(model, effort)
         from openai import OpenAI
         self.client = OpenAI(base_url="https://openrouter.ai/api/v1",
-                             api_key=os.environ["OPENROUTER_API_KEY"])
+                             # In Claude cloud sessions the key is a network secret added by the proxy.
+                             api_key=os.environ.get("OPENROUTER_API_KEY", "set-by-network-secret"))
 
     @property
     def family(self):
