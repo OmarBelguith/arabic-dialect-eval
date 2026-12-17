@@ -39,6 +39,18 @@ python -m arabeval report                # -> results/leaderboard.md, results/su
 Check each provider's current model ids before a run (they change often). Runs resume: rerunning only retries missing or failed calls.
 Cost: 420 short calls per model plus up to 560 judge calls; a few dollars per frontier model.
 
+### With OpenRouter (one key for all vendors)
+
+```bash
+echo "OPENROUTER_API_KEY=sk-or-..." >> .env
+curl -s https://openrouter.ai/api/v1/models | python -c "import json,sys;[print(m['id']) for m in json.load(sys.stdin)['data'] if m['id'].split('/')[0] in ('openai','anthropic','mistralai')]"
+python -m arabeval run --model openrouter:openai/gpt-6.3-astra --model openrouter:<anthropic id> --model openrouter:<mistral id>
+python -m arabeval judge --judge openrouter:openai/gpt-6.3-astra --judge openrouter:<anthropic id>
+python -m arabeval report
+```
+
+Cross-judging uses the vendor in the id, so `openrouter:anthropic/...` never judges an Anthropic reply.
+
 ## Design choices
 
 - **Paired items**, identical slot values across varieties.

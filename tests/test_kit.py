@@ -62,6 +62,8 @@ def test_end_to_end_mock(tmp_path):
     assert len(p.read_text().splitlines()) == before
 
 
-def test_cross_judging_skips_same_provider():
-    a, b = make("mock:a"), make("mock:b")
-    assert a.name == b.name  # same provider -> falls back to using both
+def test_vendor_family_for_cross_judging(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    assert core.family_of("openrouter:anthropic/claude-x") == "anthropic"
+    assert core.family_of("anthropic:claude-x") == "anthropic"
+    assert make("openrouter:mistralai/mistral-large").family == "mistralai"

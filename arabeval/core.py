@@ -70,6 +70,12 @@ def run(provider, items, tasks, out_dir, workers=4):
 
 
 # ---------------------------------------------------------------- judge
+def family_of(spec):
+    """'openrouter:anthropic/claude-x' -> 'anthropic'; 'openai:gpt-x' -> 'openai'."""
+    name, _, model = spec.partition(":")
+    return model.split("/")[0] if name == "openrouter" else name
+
+
 def judge(judges, items, out_dir, workers=4):
     """Cross-judging: a reply is never judged by a model from the same
     provider when another judge is available (limits self-preference)."""
@@ -82,8 +88,8 @@ def judge(judges, items, out_dir, workers=4):
         for r in read_jsonl(f):
             if r.get("error") or not r["task"].startswith("reply") or r["id"] not in by_id:
                 continue
-            cand_provider = r["model"].split(":")[0]
-            usable = [j for j in judges if j.name != cand_provider] or judges
+            cand_family = family_of(r["model"])
+            usable = [j for j in judges if j.family != cand_family] or judges
             for j in usable:
                 if (r["model"], r["id"], r["task"], j.slug) not in done:
                     jobs.append((r, j))

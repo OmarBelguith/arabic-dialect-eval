@@ -17,6 +17,11 @@ class Provider:
         self.effort = effort
 
     @property
+    def family(self):
+        """Model vendor, used so a judge never grades its own vendor."""
+        return self.name
+
+    @property
     def slug(self):
         return f"{self.name}:{self.model}"
 
@@ -107,6 +112,40 @@ class MistralProvider(Provider):
         }
 
 
+class OpenRouterProvider(Provider):
+    """One key for every vendor. Model ids look like openai/gpt-6.3-astra;
+    list them with: curl https://openrouter.ai/api/v1/models"""
+    name = "openrouter"
+
+    def __init__(self, model, effort=None):
+        super().__init__(model, effort)
+        from openai import OpenAI
+        self.client = OpenAI(base_url="https://openrouter.ai/api/v1",
+                             api_key=os.environ["OPENROUTER_API_KEY"])
+
+    @property
+    def family(self):
+        return self.model.split("/")[0]
+
+    def complete(self, system, user, max_tokens=1024):
+        t = time.time()
+        kwargs = dict(model=self.model, max_tokens=max_tokens,
+                      messages=[{"role": "system", "content": system},
+                                {"role": "user", "content": user}])
+        if self.effort:
+            kwargs["extra_body"] = {"reasoning": {"effort": self.effort}}
+        r = self.client.chat.completions.create(**kwargs)
+        c = r.choices[0]
+        u = getattr(r, "usage", None)
+        return {
+            "text": c.message.content or "",
+            "input_tokens": getattr(u, "prompt_tokens", None),
+            "output_tokens": getattr(u, "completion_tokens", None),
+            "latency_s": round(time.time() - t, 3),
+            "stop_reason": getattr(c, "finish_reason", None),
+        }
+
+
 class MockProvider(Provider):
     """Offline provider for tests and dry runs. It 'understands' MSA and
     nothing else, and always replies in MSA, so the report shows a gap."""
@@ -136,7 +175,7 @@ class MockProvider(Provider):
                 "latency_s": 0.0, "stop_reason": "end_turn"}
 
 
-PROVIDERS = {p.name: p for p in (OpenAIProvider, AnthropicProvider, MistralProvider, MockProvider)}
+PROVIDERS = {p.name: p for p in (OpenAIProvider, AnthropicProvider, MistralProvider, OpenRouterProvider, MockProvider)}
 
 
 def make(spec, effort=None):
