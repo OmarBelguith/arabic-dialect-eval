@@ -42,10 +42,14 @@ def slugify(spec):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", spec)
 
 
-def load_items(path=None):
+def load_items(path=None, include_rejected=False):
     if path:
-        return [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
-    return build_items()
+        rows = [json.loads(l) for l in Path(path).read_text(encoding="utf-8").splitlines() if l.strip()]
+    else:
+        rows = build_items()
+    if not include_rejected:
+        rows = [r for r in rows if not r.get("review_status", "").startswith("rejected")]
+    return rows
 
 
 def read_jsonl(path):
@@ -261,10 +265,12 @@ def report(items, out_dir):
     cells, cost = aggregate(items, out_dir)
     models = sorted({m for m, _ in cells})
     summary = {"models": {}, "n_items": len(items)}
+    from collections import Counter
+    status = Counter(i.get("review_status", "draft").split(":")[0] for i in items)
     lines = ["# Arabic dialect eval: results", "",
-             f"{len(items)} items = {len(items)//len(VARIETIES)} intents x {len(VARIETIES)} varieties. "
+             f"{len(items)} scored items (20 intents x 7 varieties, minus items rejected in native review). "
              "Every intent appears once per variety, so the MSA-minus-variety gap isolates the effect of the variety.",
-             ""]
+             "", "Review status of scored items: " + ", ".join(f"{k} {v}" for k, v in sorted(status.items())), ""]
 
     def mean(v):
         return sum(v) / len(v) if v else None
@@ -309,6 +315,23 @@ def report(items, out_dir):
         lat = c["latency_s"] / c["calls"] if c["calls"] else 0
         lines.append(f"| {m} | {int(c['calls'])} | {int(c['input_tokens'])} | {int(c['output_tokens'])} | {lat:.2f} |")
         summary["models"].setdefault(m, {})["usage"] = dict(c)
+    hpath = Path(out_dir).parent / "data" / "human_judgements.jsonl"
+    human = read_jsonl(hpath)
+    if human:
+        jud = defaultdict(list)
+        for j in read_jsonl(Path(out_dir) / "judgements.jsonl"):
+            if not j.get("error"):
+                jud[(j["model"], j["id"], j["task"])].append(j.get("register"))
+        pairs = [(h["human"], r) for h in human for r in jud.get((h["model"], h["id"], h["task"]), [])]
+        exact = sum(a == b for a, b in pairs)
+        binary = sum((a == "match") == (b == "match") for a, b in pairs)
+        lines += ["", "## Judges vs native speaker", "",
+                  f"{len(human)} replies to Tunisian-based messages, labelled blind by a native speaker; "
+                  f"{len(pairs)} judge verdicts compared.", "",
+                  f"- exact label agreement: {exact}/{len(pairs)} ({100*exact/len(pairs):.0f}%)",
+                  f"- match vs not-match (the leaderboard metric): {binary}/{len(pairs)} ({100*binary/len(pairs):.0f}%)"]
+        summary["human_agreement"] = {"n_replies": len(human), "n_verdicts": len(pairs),
+                                      "exact": exact, "binary": binary}
     errs = {f"{m}/{v}": {k: len(x) for k, x in cells[(m, v)].items() if k.endswith(("_errors", "_refusals"))}
             for m in models for v in VARIETIES}
     errs = {k: v for k, v in errs.items() if v}

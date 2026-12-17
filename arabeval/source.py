@@ -89,7 +89,7 @@ ITEMS = [
         "codeswitch": ("الwifi في الدار coupé عندو يومين، والvoyant متاع الmodem أحمر.", "tunisian"),
     }),
     ("bill_dispute", {"amount": "45"}, {
-        "msa": "تم خصم مبلغ 45 دولارًا من حسابي مرتين على الفاتورة نفسها.",
+        "msa": "تم خصم مبلغ 45 دينارًا من حسابي مرتين على الفاتورة نفسها.",
         "tunisian": "خلّصت الفاتورة وتنحاولي 45 دينار زوز مرات.",
         "egyptian": "اتخصم مني 45 جنيه مرتين في نفس الفاتورة.",
         "levantine": "انخصموا مني 45 دولار مرتين عنفس الفاتورة.",
@@ -226,6 +226,31 @@ ITEMS = [
 ]
 
 
+# Native-speaker review. Default for unlisted items: "draft".
+# "rejected:*" items are kept in the file for transparency but excluded
+# from scoring until rewritten and re-reviewed.
+_TN_BASED_OK = [
+    "appointment_booking__tunisian", "bill_dispute__tunisian", "cancel_subscription__tunisian",
+    "card_blocked__tunisian", "change_address__tunisian", "complaint_staff__tunisian",
+    "delivery_delay__tunisian", "flight_change__tunisian", "internet_outage__tunisian",
+    "leave_balance__tunisian", "loan_info__tunisian", "lost_package__tunisian",
+    "password_reset__tunisian", "refund_request__tunisian", "salary_date__tunisian",
+    "speak_to_human__tunisian", "topup_failed__tunisian", "warranty_repair__tunisian",
+    "appointment_booking__arabizi", "cancel_subscription__arabizi", "internet_outage__arabizi",
+    "lost_package__arabizi", "refund_request__arabizi", "warranty_repair__arabizi",
+    "change_address__codeswitch", "flight_change__codeswitch", "product_availability__codeswitch",
+    "refund_request__codeswitch",
+]
+REVIEW = {i: "reviewed:OB" for i in _TN_BASED_OK}
+REVIEW.update({
+    "phishing_report__tunisian": "rejected:OB",
+    "product_availability__tunisian": "rejected:OB",
+    "topup_failed__arabizi": "rejected:OB",
+    "internet_outage__codeswitch": "rejected:OB",  # "we do not say coupé"
+    "salary_date__codeswitch": "rejected:OB",
+})
+
+
 def build_items():
     """Flatten ITEMS into a list of dataset rows."""
     rows = []
@@ -244,6 +269,6 @@ def build_items():
                 "script": script,
                 "text": text,
                 "slots": slots,
-                "review_status": "draft",
+                "review_status": REVIEW.get(f"{intent}__{variety}", "draft"),
             })
     return rows

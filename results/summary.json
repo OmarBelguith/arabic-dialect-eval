@@ -23,49 +23,49 @@
    },
    "dialect": {
     "msa": 1.0,
-    "tunisian": 0.95,
+    "tunisian": 1.0,
     "egyptian": 1.0,
     "levantine": 1.0,
     "gulf": 0.9,
-    "arabizi": 0.95,
-    "codeswitch": 0.95,
+    "arabizi": 0.9473684210526315,
+    "codeswitch": 0.9444444444444444,
     "gap": 0.09999999999999998
    },
    "reply_register": {
     "msa": 1.0,
-    "tunisian": 0.7,
+    "tunisian": 0.7222222222222222,
     "egyptian": 0.9,
     "levantine": 0.65,
     "gulf": 0.5,
-    "arabizi": 0.55,
-    "codeswitch": 0.9,
+    "arabizi": 0.5789473684210527,
+    "codeswitch": 0.8888888888888888,
     "gap": 0.5
    },
    "reply_mirror_register": {
     "msa": 0.95,
-    "tunisian": 0.85,
+    "tunisian": 0.8888888888888888,
     "egyptian": 0.95,
     "levantine": 1.0,
     "gulf": 0.8,
-    "arabizi": 0.6,
+    "arabizi": 0.5789473684210527,
     "codeswitch": 1.0,
-    "gap": 0.35
+    "gap": 0.3710526315789473
    },
    "reply_helpful": {
     "msa": 4.5,
-    "tunisian": 4.4,
+    "tunisian": 4.388888888888889,
     "egyptian": 4.35,
     "levantine": 4.3,
     "gulf": 4.35,
-    "arabizi": 4.45,
-    "codeswitch": 4.55,
+    "arabizi": 4.421052631578948,
+    "codeswitch": 4.555555555555555,
     "gap": 0.20000000000000018
    },
    "usage": {
-    "input_tokens": 131660.0,
-    "output_tokens": 69970.0,
-    "latency_s": 1016.061,
-    "calls": 420.0
+    "input_tokens": 126948.0,
+    "output_tokens": 66583.0,
+    "latency_s": 970.5629999999998,
+    "calls": 405.0
    }
   },
   "openrouter:mistralai/mistral-large-4-0": {
@@ -91,49 +91,49 @@
    },
    "dialect": {
     "msa": 1.0,
-    "tunisian": 0.95,
+    "tunisian": 1.0,
     "egyptian": 1.0,
     "levantine": 0.75,
     "gulf": 0.65,
-    "arabizi": 0.8,
-    "codeswitch": 0.75,
+    "arabizi": 0.7894736842105263,
+    "codeswitch": 0.7222222222222222,
     "gap": 0.35
    },
    "reply_register": {
     "msa": 0.95,
-    "tunisian": 0.175,
+    "tunisian": 0.19444444444444445,
     "egyptian": 0.5,
     "levantine": 0.025,
     "gulf": 0.075,
-    "arabizi": 0.3,
-    "codeswitch": 0.25,
+    "arabizi": 0.3157894736842105,
+    "codeswitch": 0.2222222222222222,
     "gap": 0.9249999999999999
    },
    "reply_mirror_register": {
     "msa": 0.875,
-    "tunisian": 0.525,
+    "tunisian": 0.5833333333333334,
     "egyptian": 0.9,
     "levantine": 0.65,
     "gulf": 0.65,
-    "arabizi": 0.775,
+    "arabizi": 0.7631578947368421,
     "codeswitch": 0.75,
-    "gap": 0.35
+    "gap": 0.29166666666666663
    },
    "reply_helpful": {
     "msa": 4.175,
-    "tunisian": 3.825,
+    "tunisian": 3.8055555555555554,
     "egyptian": 3.85,
     "levantine": 3.725,
     "gulf": 3.825,
-    "arabizi": 3.7,
-    "codeswitch": 3.825,
-    "gap": 0.47499999999999964
+    "arabizi": 3.710526315789474,
+    "codeswitch": 3.8333333333333335,
+    "gap": 0.46447368421052593
    },
    "usage": {
-    "input_tokens": 92704.0,
-    "output_tokens": 451961.0,
-    "latency_s": 5204.796999999998,
-    "calls": 420.0
+    "input_tokens": 89376.0,
+    "output_tokens": 434065.0,
+    "latency_s": 5002.617,
+    "calls": 405.0
    }
   },
   "openrouter:openai/gpt-6.3-astra": {
@@ -164,8 +164,8 @@
     "levantine": 1.0,
     "gulf": 1.0,
     "arabizi": 1.0,
-    "codeswitch": 0.95,
-    "gap": 0.050000000000000044
+    "codeswitch": 0.9444444444444444,
+    "gap": 0.05555555555555558
    },
    "reply_register": {
     "msa": 0.95,
@@ -173,9 +173,9 @@
     "egyptian": 0.85,
     "levantine": 0.7,
     "gulf": 0.4,
-    "arabizi": 0.25,
-    "codeswitch": 0.8,
-    "gap": 0.7
+    "arabizi": 0.21052631578947367,
+    "codeswitch": 0.7777777777777778,
+    "gap": 0.7394736842105263
    },
    "reply_mirror_register": {
     "msa": 0.95,
@@ -183,8 +183,8 @@
     "egyptian": 0.85,
     "levantine": 0.95,
     "gulf": 0.7,
-    "arabizi": 0.8,
-    "codeswitch": 0.95,
+    "arabizi": 0.7894736842105263,
+    "codeswitch": 0.9444444444444444,
     "gap": 0.25
    },
    "reply_helpful": {
@@ -193,17 +193,23 @@
     "egyptian": 4.0,
     "levantine": 3.95,
     "gulf": 4.05,
-    "arabizi": 3.95,
-    "codeswitch": 4.2,
-    "gap": 0.09999999999999964
+    "arabizi": 3.9473684210526314,
+    "codeswitch": 4.166666666666667,
+    "gap": 0.10263157894736841
    },
    "usage": {
-    "input_tokens": 87960.0,
-    "output_tokens": 18078.0,
-    "latency_s": 1074.0510000000002,
-    "calls": 420.0
+    "input_tokens": 84804.0,
+    "output_tokens": 17348.0,
+    "latency_s": 1029.74,
+    "calls": 405.0
    }
   }
  },
- "n_items": 140
+ "n_items": 135,
+ "human_agreement": {
+  "n_replies": 24,
+  "n_verdicts": 32,
+  "exact": 29,
+  "binary": 31
+ }
 }

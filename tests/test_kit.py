@@ -9,6 +9,7 @@ from arabeval.source import INTENTS, VARIETIES, build_items
 def test_dataset_is_paired_and_complete():
     rows = build_items()
     assert len(rows) == len(INTENTS) * len(VARIETIES)
+    assert len(core.load_items()) == len(rows) - 5  # rejected in review
     assert len({r["id"] for r in rows}) == len(rows)
     for intent in INTENTS:
         vs = [r for r in rows if r["intent"] == intent]
