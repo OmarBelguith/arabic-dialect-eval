@@ -1,0 +1,119 @@
+{
+ "models": {
+  "openrouter:anthropic/claude-sonnet-5.5": {
+   "intent": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 1.0,
+    "codeswitch": 1.0,
+    "gap": 0.0
+   },
+   "slots": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 1.0,
+    "codeswitch": 1.0,
+    "gap": 0.0
+   },
+   "dialect": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 0.7,
+    "arabizi": 0.9,
+    "codeswitch": 0.9,
+    "gap": 0.30000000000000004
+   },
+   "usage": {
+    "input_tokens": 47648.0,
+    "output_tokens": 3726.0,
+    "latency_s": 65.91199999999999,
+    "calls": 70.0
+   }
+  },
+  "openrouter:mistralai/mistral-large-4-0": {
+   "intent": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 0.9,
+    "codeswitch": 1.0,
+    "gap": 0.09999999999999998
+   },
+   "slots": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 0.8571428571428571,
+    "codeswitch": 1.0,
+    "gap": 0.1428571428571429
+   },
+   "dialect": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 0.7,
+    "gulf": 0.8,
+    "arabizi": 0.8,
+    "codeswitch": 1.0,
+    "gap": 0.30000000000000004
+   },
+   "usage": {
+    "input_tokens": 32336.0,
+    "output_tokens": 58731.0,
+    "latency_s": 676.8160000000004,
+    "calls": 70.0
+   }
+  },
+  "openrouter:openai/gpt-6.3-astra": {
+   "intent": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 1.0,
+    "codeswitch": 1.0,
+    "gap": 0.0
+   },
+   "slots": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 1.0,
+    "codeswitch": 1.0,
+    "gap": 0.0
+   },
+   "dialect": {
+    "msa": 1.0,
+    "tunisian": 1.0,
+    "egyptian": 1.0,
+    "levantine": 1.0,
+    "gulf": 1.0,
+    "arabizi": 1.0,
+    "codeswitch": 1.0,
+    "gap": 0.0
+   },
+   "usage": {
+    "input_tokens": 31069.0,
+    "output_tokens": 1658.0,
+    "latency_s": 109.963,
+    "calls": 70.0
+   }
+  }
+ },
+ "n_items": 70
+}
