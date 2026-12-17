@@ -122,3 +122,13 @@ def test_hard_split_is_paired_and_normalised():
             assert not any("\u0600" <= ch <= "\u06ff" for ch in r["text"]), r["id"]
         if r["variety"] == "codeswitch":
             assert any("a" <= ch.lower() <= "z" for ch in r["text"]), r["id"]
+
+
+def test_report_counts_requests_in_hard_split(tmp_path):
+    from arabeval.source_hard import build_hard_items
+    items = build_hard_items()
+    path = tmp_path / "h.jsonl"
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in items), encoding="utf-8")
+    main(["run", "--model", "mock:x", "--tasks", "understand", "--data", str(path), "--out", str(tmp_path)])
+    main(["report", "--data", str(path), "--out", str(tmp_path)])
+    assert "70 scored items (10 requests x 7 varieties" in (tmp_path / "leaderboard.md").read_text(encoding="utf-8")

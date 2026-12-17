@@ -28,6 +28,9 @@ def main(dialect, out):
         for r in items:
             if r["base_dialect"] == dialect and r["review_status"] == "draft":
                 rows.append((split, r, msa[r["id"].rsplit("__", 1)[0]]))
+    if not rows:
+        print(f"{dialect}: nothing left to review")
+        return
     wb = Workbook()
     ws = wb.active
     ws.title = "Review"
