@@ -41,6 +41,8 @@ def main(argv=None):
     sub.add_parser("report")
     for p in (r, j):
         p.add_argument("--workers", type=int, default=4)
+        p.add_argument("--max-usd", type=float, default=5.0,
+                       help="hard cap on total spend (run + judge) recorded in --out; default 5")
     for p in sub.choices.values():
         p.add_argument("--data", default=None, help="items.jsonl (default: built-in source)")
         p.add_argument("--out", default=str(ROOT / "results"))
@@ -57,12 +59,16 @@ def main(argv=None):
     if a.cmd == "run":
         items = items[: a.limit] if a.limit else items
         tasks = a.tasks.split(",")
+        budget = core.Budget(a.max_usd, a.out)
         for spec in a.model:
-            path, n, errs = core.run(make(spec, a.effort), items, tasks, a.out, a.workers)
+            path, n, errs = core.run(make(spec, a.effort), items, tasks, a.out, a.workers, budget)
             print(f"{spec}: {n} calls, {errs} errors -> {path}")
+        print(f"spent so far: ${budget.spent:.2f} of ${a.max_usd:.2f} cap")
     elif a.cmd == "judge":
-        path, n, errs = core.judge([make(s) for s in a.judge], items, a.out, a.workers)
+        budget = core.Budget(a.max_usd, a.out)
+        path, n, errs = core.judge([make(s) for s in a.judge], items, a.out, a.workers, budget)
         print(f"{n} judgements, {errs} errors -> {path}")
+        print(f"spent so far: ${budget.spent:.2f} of ${a.max_usd:.2f} cap")
     elif a.cmd == "report":
         print(f"wrote {core.report(items, a.out)}")
 

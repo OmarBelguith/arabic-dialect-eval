@@ -69,3 +69,17 @@ def test_vendor_family_for_cross_judging(monkeypatch):
     import pytest
     pytest.importorskip("openai")
     assert make("openrouter:mistralai/mistral-large").family == "mistralai"
+
+
+def test_budget_cap_stops_calls(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOCK_COST_USD", "0.01")
+    out = str(tmp_path)
+    main(["run", "--model", "mock:m", "--out", out, "--workers", "1", "--max-usd", "0.05"])
+    rows = core.read_jsonl(tmp_path / "raw" / "mock_m.jsonl")
+    ok = [r for r in rows if not r.get("error")]
+    assert len(ok) == 5
+    assert all(r["error"] == core.BUDGET_ERROR for r in rows if r.get("error"))
+    # spend survives restarts: nothing new runs
+    main(["run", "--model", "mock:m", "--out", out, "--max-usd", "0.05"])
+    rows = core.read_jsonl(tmp_path / "raw" / "mock_m.jsonl")
+    assert len([r for r in rows if not r.get("error")]) == 5

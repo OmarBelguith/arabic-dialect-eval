@@ -12,6 +12,32 @@ from .source import VARIETIES, build_items
 MAX_TOKENS = 4096  # room for reasoning models; replies are short anyway
 
 
+class Budget:
+    """Hard USD cap across run + judge. Spend so far is read back from the
+    saved rows (cost_usd, reported by OpenRouter), so the cap survives
+    restarts. With N workers it can overshoot by at most N calls."""
+
+    def __init__(self, cap_usd, out_dir):
+        import threading
+        self.cap = cap_usd
+        self.lock = threading.Lock()
+        out = Path(out_dir)
+        rows = [r for f in (out / "raw").glob("*.jsonl") for r in read_jsonl(f)]
+        rows += read_jsonl(out / "judgements.jsonl")
+        self.spent = sum(r.get("cost_usd") or 0 for r in rows)
+
+    def allow(self):
+        with self.lock:
+            return self.cap is None or self.spent < self.cap
+
+    def add(self, cost):
+        with self.lock:
+            self.spent += cost or 0
+
+
+BUDGET_ERROR = "budget cap reached"
+
+
 def slugify(spec):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", spec)
 
@@ -50,15 +76,19 @@ def parse_json(text):
 
 
 # ---------------------------------------------------------------- run
-def run(provider, items, tasks, out_dir, workers=4):
+def run(provider, items, tasks, out_dir, workers=4, budget=None):
     out = Path(out_dir) / "raw" / f"{slugify(provider.slug)}.jsonl"
     done = {(r["id"], r["task"]) for r in read_jsonl(out) if not r.get("error")}
     jobs = [(it, t) for it in items for t in tasks if (it["id"], t) not in done]
 
     def one(job):
         it, task = job
+        if budget and not budget.allow():
+            return {"id": it["id"], "task": task, "model": provider.slug, "error": BUDGET_ERROR}
         try:
             res = provider.complete(TASKS[task], it["text"], MAX_TOKENS)
+            if budget:
+                budget.add(res.get("cost_usd"))
             return {"id": it["id"], "task": task, "model": provider.slug, **res}
         except Exception as e:  # keep going; errored rows are retried next run
             return {"id": it["id"], "task": task, "model": provider.slug, "error": repr(e)[:500]}
@@ -76,7 +106,7 @@ def family_of(spec):
     return model.split("/")[0] if name == "openrouter" else name
 
 
-def judge(judges, items, out_dir, workers=4):
+def judge(judges, items, out_dir, workers=4, budget=None):
     """Cross-judging: a reply is never judged by a model from the same
     provider when another judge is available (limits self-preference)."""
     by_id = {it["id"]: it for it in items}
@@ -97,8 +127,13 @@ def judge(judges, items, out_dir, workers=4):
     def one(job):
         r, j = job
         base = {"model": r["model"], "id": r["id"], "task": r["task"], "judge": j.slug}
+        if budget and not budget.allow():
+            return {**base, "error": BUDGET_ERROR}
         try:
             res = j.complete(JUDGE_SYSTEM, judge_prompt(by_id[r["id"]], r["text"]), MAX_TOKENS)
+            if budget:
+                budget.add(res.get("cost_usd"))
+            base["cost_usd"] = res.get("cost_usd")
             parsed = parse_json(res["text"])
             if parsed is None:
                 return {**base, "error": "unparseable judge output", "raw": res["text"][:500]}

@@ -133,8 +133,10 @@ class OpenRouterProvider(Provider):
         kwargs = dict(model=self.model, max_tokens=max_tokens,
                       messages=[{"role": "system", "content": system},
                                 {"role": "user", "content": user}])
+        extra = {"usage": {"include": True}}  # ask OpenRouter to report cost
         if self.effort:
-            kwargs["extra_body"] = {"reasoning": {"effort": self.effort}}
+            extra["reasoning"] = {"effort": self.effort}
+        kwargs["extra_body"] = extra
         r = self.client.chat.completions.create(**kwargs)
         c = r.choices[0]
         u = getattr(r, "usage", None)
@@ -144,6 +146,7 @@ class OpenRouterProvider(Provider):
             "output_tokens": getattr(u, "completion_tokens", None),
             "latency_s": round(time.time() - t, 3),
             "stop_reason": getattr(c, "finish_reason", None),
+            "cost_usd": getattr(u, "cost", None),
         }
 
 
@@ -173,7 +176,8 @@ class MockProvider(Provider):
         else:
             text = "شكرًا لتواصلك معنا، سنساعدك في أقرب وقت."
         return {"text": text, "input_tokens": 0, "output_tokens": 0,
-                "latency_s": 0.0, "stop_reason": "end_turn"}
+                "latency_s": 0.0, "stop_reason": "end_turn",
+                "cost_usd": float(os.environ.get("MOCK_COST_USD", "0"))}
 
 
 PROVIDERS = {p.name: p for p in (OpenAIProvider, AnthropicProvider, MistralProvider, OpenRouterProvider, MockProvider)}

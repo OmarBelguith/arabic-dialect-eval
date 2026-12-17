@@ -37,7 +37,9 @@ python -m arabeval report                # -> results/leaderboard.md, results/su
 ```
 
 Check each provider's current model ids before a run (they change often). Runs resume: rerunning only retries missing or failed calls.
-Cost: 420 short calls per model plus up to 560 judge calls; a few dollars per frontier model.
+**Spend cap:** `run` and `judge` stop at `--max-usd` (default $5) of total recorded spend in `results/`, across restarts. OpenRouter reports the real cost per call; with N workers it can overshoot by at most N calls. Cost tracking needs OpenRouter; with direct provider keys, set limits in each provider console.
+
+Cost: 420 short calls per model plus up to 560 judge calls. Use `--effort low` and run `--limit 7` first to measure.
 
 ### With OpenRouter (one key for all vendors)
 
