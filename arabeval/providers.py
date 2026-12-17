@@ -13,8 +13,27 @@ class Provider:
     name = "base"
 
     def __init__(self, model, effort=None):
+        import threading
         self.model = model
         self.effort = effort
+        self.min_interval = 0.0  # seconds between call starts; set via set_rpm
+        self._next = 0.0
+        self._lock = threading.Lock()
+
+    def set_rpm(self, rpm):
+        self.min_interval = 60.0 / rpm if rpm else 0.0
+        return self
+
+    def pace(self):
+        """Block until this provider may start another call (rate limit)."""
+        if not self.min_interval:
+            return
+        with self._lock:
+            now = time.time()
+            wait = self._next - now
+            self._next = max(now, self._next) + self.min_interval
+        if wait > 0:
+            time.sleep(wait)
 
     @property
     def family(self):

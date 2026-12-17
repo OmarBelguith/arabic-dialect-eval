@@ -83,3 +83,22 @@ def test_budget_cap_stops_calls(tmp_path, monkeypatch):
     main(["run", "--model", "mock:m", "--out", out, "--max-usd", "0.05"])
     rows = core.read_jsonl(tmp_path / "raw" / "mock_m.jsonl")
     assert len([r for r in rows if not r.get("error")]) == 5
+
+
+def test_rate_limit_paces_calls():
+    import time
+    p = make("mock:m").set_rpm(600)  # 0.1 s apart
+    t = time.time()
+    for _ in range(4):
+        p.pace()
+    assert time.time() - t >= 0.29
+
+
+def test_run_lock_blocks_second_run(tmp_path):
+    import pytest
+    with core.RunLock(tmp_path):
+        with pytest.raises(SystemExit):
+            with core.RunLock(tmp_path):
+                pass
+    with core.RunLock(tmp_path):  # released
+        pass

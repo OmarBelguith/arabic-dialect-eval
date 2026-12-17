@@ -37,7 +37,7 @@ python -m arabeval report                # -> results/leaderboard.md, results/su
 ```
 
 Check each provider's current model ids before a run (they change often). Runs resume: rerunning only retries missing or failed calls.
-**Spend cap:** `run` and `judge` stop at `--max-usd` (default $5) of total recorded spend in `results/`, across restarts. OpenRouter reports the real cost per call; with N workers it can overshoot by at most N calls. Cost tracking needs OpenRouter; with direct provider keys, set limits in each provider console.
+**Spend cap:** `run` and `judge` stop at `--max-usd` (default $5) of total recorded spend in `results/`, across restarts. OpenRouter reports the real cost per call; each row is saved as soon as its call returns, so a killed run still counts what it spent, and a lock file stops two runs on the same results folder at once. With N workers it can overshoot by at most N calls. Use `--rpm 20` on new OpenRouter accounts (20 requests/min per model). Cost tracking needs OpenRouter; with direct provider keys, set limits in each provider console.
 
 Cost: 420 short calls per model plus up to 560 judge calls. Use `--effort low` and run `--limit 7` first to measure.
 

@@ -41,6 +41,8 @@ def main(argv=None):
     sub.add_parser("report")
     for p in (r, j):
         p.add_argument("--workers", type=int, default=4)
+        p.add_argument("--rpm", type=float, default=None,
+                       help="max requests per minute per model (OpenRouter new accounts: 20)")
         p.add_argument("--max-usd", type=float, default=5.0,
                        help="hard cap on total spend (run + judge) recorded in --out; default 5")
     for p in sub.choices.values():
@@ -59,14 +61,18 @@ def main(argv=None):
     if a.cmd == "run":
         items = items[: a.limit] if a.limit else items
         tasks = a.tasks.split(",")
-        budget = core.Budget(a.max_usd, a.out)
-        for spec in a.model:
-            path, n, errs = core.run(make(spec, a.effort), items, tasks, a.out, a.workers, budget)
-            print(f"{spec}: {n} calls, {errs} errors -> {path}")
+        with core.RunLock(a.out):
+            budget = core.Budget(a.max_usd, a.out)
+            for spec in a.model:
+                prov = make(spec, a.effort).set_rpm(a.rpm)
+                path, n, errs = core.run(prov, items, tasks, a.out, a.workers, budget)
+                print(f"{spec}: {n} calls, {errs} errors -> {path}")
         print(f"spent so far: ${budget.spent:.2f} of ${a.max_usd:.2f} cap")
     elif a.cmd == "judge":
-        budget = core.Budget(a.max_usd, a.out)
-        path, n, errs = core.judge([make(s) for s in a.judge], items, a.out, a.workers, budget)
+        with core.RunLock(a.out):
+            budget = core.Budget(a.max_usd, a.out)
+            judges = [make(s).set_rpm(a.rpm) for s in a.judge]
+            path, n, errs = core.judge(judges, items, a.out, a.workers, budget)
         print(f"{n} judgements, {errs} errors -> {path}")
         print(f"spent so far: ${budget.spent:.2f} of ${a.max_usd:.2f} cap")
     elif a.cmd == "report":

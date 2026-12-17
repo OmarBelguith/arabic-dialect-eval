@@ -76,6 +76,44 @@ def parse_json(text):
 
 
 # ---------------------------------------------------------------- run
+def _run_jobs(fn, jobs, path, workers):
+    """Run jobs in a pool and append each row as soon as it finishes, so a
+    killed run keeps (and the budget counts) everything already paid for."""
+    import threading
+    from concurrent.futures import as_completed
+    lock, rows = threading.Lock(), []
+    with ThreadPoolExecutor(workers) as ex:
+        for fut in as_completed([ex.submit(fn, j) for j in jobs]):
+            row = fut.result()
+            with lock:
+                append_jsonl(path, [row])
+                rows.append(row)
+    return rows
+
+
+class RunLock:
+    """One run/judge at a time per results folder, so parallel runs cannot
+    each spend up to the cap."""
+
+    def __init__(self, out_dir):
+        self.path = Path(out_dir) / ".run.lock"
+
+    def __enter__(self):
+        import os
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            raise SystemExit(f"another run is using {self.path.parent} "
+                             f"(delete {self.path} if it crashed)")
+        os.write(fd, str(os.getpid()).encode())
+        os.close(fd)
+        return self
+
+    def __exit__(self, *exc):
+        self.path.unlink(missing_ok=True)
+
+
 def run(provider, items, tasks, out_dir, workers=4, budget=None):
     out = Path(out_dir) / "raw" / f"{slugify(provider.slug)}.jsonl"
     done = {(r["id"], r["task"]) for r in read_jsonl(out) if not r.get("error")}
@@ -86,6 +124,7 @@ def run(provider, items, tasks, out_dir, workers=4, budget=None):
         if budget and not budget.allow():
             return {"id": it["id"], "task": task, "model": provider.slug, "error": BUDGET_ERROR}
         try:
+            provider.pace()
             res = provider.complete(TASKS[task], it["text"], MAX_TOKENS)
             if budget:
                 budget.add(res.get("cost_usd"))
@@ -93,9 +132,7 @@ def run(provider, items, tasks, out_dir, workers=4, budget=None):
         except Exception as e:  # keep going; errored rows are retried next run
             return {"id": it["id"], "task": task, "model": provider.slug, "error": repr(e)[:500]}
 
-    with ThreadPoolExecutor(workers) as ex:
-        rows = list(ex.map(one, jobs))
-    append_jsonl(out, rows)
+    rows = _run_jobs(one, jobs, out, workers)
     return out, len(rows), sum(1 for r in rows if r.get("error"))
 
 
@@ -130,6 +167,7 @@ def judge(judges, items, out_dir, workers=4, budget=None):
         if budget and not budget.allow():
             return {**base, "error": BUDGET_ERROR}
         try:
+            j.pace()
             res = j.complete(JUDGE_SYSTEM, judge_prompt(by_id[r["id"]], r["text"]), MAX_TOKENS)
             if budget:
                 budget.add(res.get("cost_usd"))
@@ -141,9 +179,7 @@ def judge(judges, items, out_dir, workers=4, budget=None):
         except Exception as e:
             return {**base, "error": repr(e)[:500]}
 
-    with ThreadPoolExecutor(workers) as ex:
-        rows = list(ex.map(one, jobs))
-    append_jsonl(jpath, rows)
+    rows = _run_jobs(one, jobs, jpath, workers)
     return jpath, len(rows), sum(1 for r in rows if r.get("error"))
 
 
